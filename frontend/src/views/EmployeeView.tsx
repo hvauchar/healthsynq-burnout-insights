@@ -1,6 +1,25 @@
+import { Sparkline } from "../components/Sparkline";
+
 export interface StressTrendPoint {
   timestamp: string;
   score: number;
+}
+
+export interface BiometricTrendPoint {
+  timestamp: string;
+  sleep_quality: number | null;
+  sleep_duration_hours: number | null;
+  hrv_ms: number | null;
+  resting_heart_rate_bpm: number | null;
+}
+
+export interface BehavioralTrendPoint {
+  timestamp: string;
+  screen_time_hours: number | null;
+  after_hours_minutes: number | null;
+  weekend_work_minutes: number | null;
+  meetings_count: number | null;
+  focus_time_hours: number | null;
 }
 
 export interface EmployeeDemographics {
@@ -26,6 +45,8 @@ export interface StressResponse {
   trend: StressTrendPoint[];
   screen_time_minutes: number;
   profile: EmployeeProfileSummary;
+  biometric_trend: BiometricTrendPoint[];
+  behavioral_trend: BehavioralTrendPoint[];
 }
 
 export interface RecommendationItem {
@@ -103,12 +124,43 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
     );
   }
 
-  const { profile, stress_score, priority, trend, screen_time_minutes } = stress;
+  const { profile, stress_score, priority, trend, screen_time_minutes, biometric_trend, behavioral_trend } = stress;
   const streak = engagement.wellness_streak_days;
   const delta = diffFromPrevious(trend);
   const latestChipClass =
     priority === "High" ? "chip chip--high" : priority === "Medium" ? "chip chip--medium" : "chip chip--low";
-  const timeline = trend.slice(-5);
+  const stressTrendData = trend.map((point) => ({ timestamp: point.timestamp, value: point.score }));
+  const sleepQualityTrend = biometric_trend.map((point) => ({
+    timestamp: point.timestamp,
+    value: point.sleep_quality,
+  }));
+  const hrvTrend = biometric_trend.map((point) => ({
+    timestamp: point.timestamp,
+    value: point.hrv_ms,
+  }));
+  const screenTimeTrend = behavioral_trend.map((point) => ({
+    timestamp: point.timestamp,
+    value: point.screen_time_hours,
+  }));
+  const afterHoursTrend = behavioral_trend.map((point) => ({
+    timestamp: point.timestamp,
+    value: point.after_hours_minutes,
+  }));
+
+  const latestFromSeries = (series: { value: number | null }[]): number | null => {
+    for (let idx = series.length - 1; idx >= 0; idx -= 1) {
+      const sample = series[idx];
+      if (sample && sample.value !== null && !Number.isNaN(sample.value)) {
+        return sample.value;
+      }
+    }
+    return null;
+  };
+
+  const latestSleepQuality = latestFromSeries(sleepQualityTrend);
+  const latestHRV = latestFromSeries(hrvTrend);
+  const latestScreenHours = latestFromSeries(screenTimeTrend);
+  const latestAfterHours = latestFromSeries(afterHoursTrend);
 
   return (
     <div className="panel">
@@ -142,6 +194,77 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
         </div>
       </div>
 
+      <div className="insights-grid">
+        <div className="insights-card">
+          <div className="insights-card__header">
+            <p className="insights-card__title">Composite Stress</p>
+            <span className="chip chip--ghost">Daily score</span>
+          </div>
+          <Sparkline data={stressTrendData} color="#ef4444" valueFormatter={(value) => value.toFixed(0)} />
+          <p className="caption">Latest reading {Math.round(stress_score)} — {priority} risk.</p>
+        </div>
+        <div className="insights-card">
+          <div className="insights-card__header">
+            <p className="insights-card__title">Sleep Quality</p>
+            <span className="chip chip--ghost">Score / 100</span>
+          </div>
+          <Sparkline
+            data={sleepQualityTrend}
+            color="#2dd4bf"
+            valueFormatter={(value) => `${value.toFixed(0)}`}
+            emptyLabel="Awaiting sleep readings"
+          />
+          <p className="caption">
+            {latestSleepQuality !== null ? `Latest score ${Math.round(latestSleepQuality)} / 100.` : "No recent sleep telemetry."}
+          </p>
+        </div>
+        <div className="insights-card">
+          <div className="insights-card__header">
+            <p className="insights-card__title">HRV</p>
+            <span className="chip chip--ghost">Milliseconds</span>
+          </div>
+          <Sparkline
+            data={hrvTrend}
+            color="#6366f1"
+            valueFormatter={(value) => value.toFixed(0)}
+            emptyLabel="No HRV readings"
+          />
+          <p className="caption">
+            {latestHRV !== null ? `Latest HRV ${Math.round(latestHRV)} ms — higher is better.` : "No recent HRV data."}
+          </p>
+        </div>
+        <div className="insights-card">
+          <div className="insights-card__header">
+            <p className="insights-card__title">Screen Time</p>
+            <span className="chip chip--ghost">Hours</span>
+          </div>
+          <Sparkline
+            data={screenTimeTrend}
+            color="#f97316"
+            valueFormatter={(value) => `${value.toFixed(1)}h`}
+            emptyLabel="No screen usage data"
+          />
+          <p className="caption">
+            {latestScreenHours !== null ? `Latest ${latestScreenHours.toFixed(1)} hours on devices.` : "No recorded screen time."}
+          </p>
+        </div>
+        <div className="insights-card">
+          <div className="insights-card__header">
+            <p className="insights-card__title">After-hours Load</p>
+            <span className="chip chip--ghost">Minutes</span>
+          </div>
+          <Sparkline
+            data={afterHoursTrend}
+            color="#14b8a6"
+            valueFormatter={(value) => `${value.toFixed(0)}m`}
+            emptyLabel="No after-hours activity"
+          />
+          <p className="caption">
+            {latestAfterHours !== null ? `Latest ${Math.round(latestAfterHours)} minutes outside core hours.` : "No recent after-hours work."}
+          </p>
+        </div>
+      </div>
+
       <div className="card-stack">
         {engagement.recommendations.map((recommendation) => (
           <div key={recommendation.action} className="list-item" style={{ alignItems: "flex-start" }}>
@@ -153,24 +276,6 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
             <span className="chip">{recommendation.suggested_impact}</span>
           </div>
         ))}
-      </div>
-
-      <div>
-        <h3 className="panel__title" style={{ fontSize: "1.05rem" }}>Recent trend</h3>
-        <div className="timeline">
-          {timeline.map((point) => {
-            const formatted = new Date(point.timestamp);
-            const label = formatted.toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-            });
-            return (
-              <span key={point.timestamp} className="timeline-item">
-                {label}: {point.score}
-              </span>
-            );
-          })}
-        </div>
       </div>
 
       <div>

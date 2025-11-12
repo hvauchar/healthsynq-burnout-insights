@@ -5,17 +5,13 @@ from app.models.schemas import (
     Recommendation,
 )
 
-from app.services.stress_service import EMPLOYEE_PROFILES
+from app.services.profile_registry import PROFILE_REGISTRY
 
 
 class RecommendationService:
     def generate_employee_recommendations(self, employee_id: str) -> EngagementResponse:
-        profile_entry = EMPLOYEE_PROFILES.get(employee_id)
-        profile: EmployeeProfileSummary
-
-        if profile_entry:
-            profile = profile_entry["profile"]
-        else:
+        profile = PROFILE_REGISTRY.get(employee_id)
+        if profile is None:
             profile = EmployeeProfileSummary(
                 persona="Unregistered",
                 overview="Profile not found in sample dataset.",

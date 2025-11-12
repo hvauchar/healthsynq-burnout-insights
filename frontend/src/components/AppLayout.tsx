@@ -3,10 +3,8 @@ import { useAuth } from "../context/AuthContext";
 import logo from "../assets/ge-logo.svg";
 
 const NAV_LINKS = [
-  { to: "/", label: "Overview", end: true },
-  { to: "/employee", label: "Employee" },
+  { to: "/employee", label: "Employee", end: true },
   { to: "/manager", label: "Manager" },
-  { to: "/organization", label: "Organization" },
 ];
 
 export function AppLayout() {

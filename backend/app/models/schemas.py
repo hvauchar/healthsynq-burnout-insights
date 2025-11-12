@@ -9,6 +9,23 @@ class StressTrendPoint(BaseModel):
     score: float
 
 
+class BiometricTrendPoint(BaseModel):
+    timestamp: datetime
+    sleep_quality: float | None = None
+    sleep_duration_hours: float | None = None
+    hrv_ms: float | None = None
+    resting_heart_rate_bpm: float | None = None
+
+
+class BehavioralTrendPoint(BaseModel):
+    timestamp: datetime
+    screen_time_hours: float | None = None
+    after_hours_minutes: float | None = None
+    weekend_work_minutes: float | None = None
+    meetings_count: int | None = None
+    focus_time_hours: float | None = None
+
+
 class EmployeeDemographics(BaseModel):
     name: str
     age: int
@@ -37,6 +54,8 @@ class StressScoreResponse(BaseModel):
     trend: List[StressTrendPoint]
     screen_time_minutes: int
     profile: EmployeeProfileSummary
+    biometric_trend: List[BiometricTrendPoint] = []
+    behavioral_trend: List[BehavioralTrendPoint] = []
 
 
 class Recommendation(BaseModel):
