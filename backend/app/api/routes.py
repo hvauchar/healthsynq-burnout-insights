@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from app.models.schemas import (
+    AIInsightResponse,
     EmployeeListEntry,
     EngagementResponse,
     LoginRequest,
@@ -13,12 +14,14 @@ from app.models.schemas import (
 from app.services.recommendations import RecommendationService
 from app.services.stress_service import StressAnalyticsService
 from app.services.auth_service import AuthService
+from app.services.llm_insights import LLMInsightService
 
 router = APIRouter()
 
 stress_service = StressAnalyticsService()
 recommendation_service = RecommendationService()
 auth_service = AuthService()
+insight_service = LLMInsightService()
 
 
 def _extract_token(authorization: str | None) -> str:
@@ -95,6 +98,16 @@ def get_employee_recommendations(
     return recommendation_service.generate_employee_recommendations(employee_id)
 
 
+@router.get("/employee/{employee_id}/insights", response_model=AIInsightResponse)
+def get_employee_insights(
+    employee_id: str,
+    current_employee_id: str = Depends(get_current_employee_id),
+) -> AIInsightResponse:
+    if employee_id != current_employee_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+    return insight_service.generate_insights(employee_id)
+
+
 @router.get("/me/stress", response_model=StressScoreResponse)
 def get_my_stress(current_employee_id: str = Depends(get_current_employee_id)) -> StressScoreResponse:
     return stress_service.compute_employee_stress(current_employee_id)
@@ -103,6 +116,11 @@ def get_my_stress(current_employee_id: str = Depends(get_current_employee_id)) -
 @router.get("/me/recommendations", response_model=EngagementResponse)
 def get_my_recommendations(current_employee_id: str = Depends(get_current_employee_id)) -> EngagementResponse:
     return recommendation_service.generate_employee_recommendations(current_employee_id)
+
+
+@router.get("/me/insights", response_model=AIInsightResponse)
+def get_my_insights(current_employee_id: str = Depends(get_current_employee_id)) -> AIInsightResponse:
+    return insight_service.generate_insights(current_employee_id)
 
 
 @router.get("/employees", response_model=list[EmployeeListEntry])

@@ -222,6 +222,12 @@ class EmployeeDataRepository:
             return 0
         return snapshots[-1].screen_time_minutes
 
+    def get_latest_snapshot(self, employee_id: str) -> Optional[DailySnapshot]:
+        snapshots = self.get_daily_snapshots(employee_id)
+        if not snapshots:
+            return None
+        return snapshots[-1]
+
     def as_biometric_trend(self, employee_id: str) -> List[BiometricTrendPoint]:
         trend: List[BiometricTrendPoint] = []
         for snapshot in self.get_daily_snapshots(employee_id):

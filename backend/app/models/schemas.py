@@ -58,6 +58,20 @@ class StressScoreResponse(BaseModel):
     behavioral_trend: List[BehavioralTrendPoint] = []
 
 
+class InsightAlert(BaseModel):
+    category: str
+    headline: str
+    detail: str
+
+
+class AIInsightResponse(BaseModel):
+    employee_id: str
+    generated_at: datetime
+    overall_wellbeing: str
+    alerts: List[InsightAlert]
+    recommendations: List[str]
+
+
 class Recommendation(BaseModel):
     category: str
     action: str
