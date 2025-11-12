@@ -113,13 +113,13 @@ export function Sparkline({
           {points.map((point, index) => (
             <circle
               key={`${point.timestamp}-${index}`}
-              className="sparkline__point"
+              className={`sparkline__point${hoverIndex === index ? " sparkline__point--active" : ""}`}
               cx={point.x}
               cy={point.y}
-              r={point.isLatest ? 3.5 : 2.5}
-              fill={point.isLatest ? color : "#fff"}
+              r={hoverIndex === index ? (point.isLatest ? 4 : 3.2) : point.isLatest ? 3.5 : 2.5}
+              fill={hoverIndex === index || point.isLatest ? color : "#fff"}
               stroke={color}
-              strokeWidth={point.isLatest ? 2 : 1.5}
+              strokeWidth={hoverIndex === index ? (point.isLatest ? 2.4 : 2) : point.isLatest ? 2 : 1.5}
               onMouseEnter={() => setHoverIndex(index)}
               onFocus={() => setHoverIndex(index)}
               onBlur={() => setHoverIndex((current) => (current === index ? null : current))}
