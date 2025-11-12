@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import logo from "../assets/ge-logo.svg";
 
 const NAV_LINKS = [
@@ -9,6 +10,12 @@ const NAV_LINKS = [
 ];
 
 export function AppLayout() {
+  const { auth, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+  };
+
   return (
     <div className="app-shell">
       <header className="navbar">
@@ -29,6 +36,19 @@ export function AppLayout() {
             </NavLink>
           ))}
         </nav>
+        {auth ? (
+          <div className="nav-session">
+            <div className="nav-session__details">
+              <span className="nav-session__name">{auth.profile.demographics.name}</span>
+              <span className="nav-session__persona">{auth.profile.persona}</span>
+            </div>
+            <button type="button" className="button button--ghost" onClick={handleLogout}>
+              Sign out
+            </button>
+          </div>
+        ) : (
+          <span className="nav-session__hint">Employee login required</span>
+        )}
       </header>
       <main className="main">
         <Outlet />

@@ -90,6 +90,12 @@ EMPLOYEE_PROFILES = {
 
 
 class StressAnalyticsService:
+    def get_profile(self, employee_id: str) -> EmployeeProfileSummary | None:
+        entry = EMPLOYEE_PROFILES.get(employee_id)
+        if entry:
+            return entry["profile"]
+        return None
+
     def list_employees(self) -> List[EmployeeListEntry]:
         return [
             EmployeeListEntry(employee_id=employee_id, profile=payload["profile"])

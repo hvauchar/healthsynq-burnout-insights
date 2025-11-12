@@ -1,11 +1,7 @@
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
-import {
-  EmployeeProfileSummary,
-  EmployeeView,
-  EngagementResponse,
-  StressResponse,
-} from "../views/EmployeeView";
+import { useAuth } from "../context/AuthContext";
+import { EmployeeView, EngagementResponse, StressResponse } from "../views/EmployeeView";
 
 const DEEP_WORK_WINDOWS = [
   { slot: "09:00 - 11:00", label: "Focus block" },
@@ -13,51 +9,42 @@ const DEEP_WORK_WINDOWS = [
   { slot: "20:00", label: "Digital sunset" },
 ];
 
-type EmployeeListEntry = {
-  employee_id: string;
-  profile: EmployeeProfileSummary;
-};
-
 export function EmployeePage() {
-  const [employees, setEmployees] = useState<EmployeeListEntry[]>([]);
-  const [selectedEmployee, setSelectedEmployee] = useState<string>("");
+  const { auth, login } = useAuth();
   const [stress, setStress] = useState<StressResponse | undefined>();
   const [engagement, setEngagement] = useState<EngagementResponse | undefined>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginPending, setLoginPending] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
 
   useEffect(() => {
-    async function loadEmployees() {
-      try {
-        const response = await fetch("/api/employees");
-        if (!response.ok) {
-          throw new Error(`Roster request failed: ${response.status}`);
-        }
-        const data: EmployeeListEntry[] = await response.json();
-        setEmployees(data);
-        setError(null);
-        if (data.length > 0) {
-          setSelectedEmployee(data[0].employee_id);
-        }
-      } catch (err) {
-        console.error(err);
-        setError("Could not load employee roster.");
-      }
+    if (!auth) {
+      setStress(undefined);
+      setEngagement(undefined);
+      setError(null);
+      return;
     }
 
-    loadEmployees();
-  }, []);
+    const token = auth.token;
 
-  useEffect(() => {
-    if (!selectedEmployee) return;
-
-    async function loadEmployeeDetails(id: string) {
+    async function loadEmployeeDetails() {
       try {
         setLoading(true);
         setError(null);
         const [stressRes, engagementRes] = await Promise.all([
-          fetch(`/api/employee/${id}/stress`),
-          fetch(`/api/employee/${id}/recommendations`),
+          fetch("/api/me/stress", {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
+          fetch("/api/me/recommendations", {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
         ]);
 
         if (!stressRes.ok) {
@@ -81,87 +68,117 @@ export function EmployeePage() {
       }
     }
 
-    loadEmployeeDetails(selectedEmployee);
-  }, [selectedEmployee]);
+    loadEmployeeDetails();
+  }, [auth]);
+
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoginError(null);
+    setLoginPending(true);
+    try {
+      await login(username.trim(), password);
+      setUsername("");
+      setPassword("");
+    } catch (err) {
+      if (err instanceof Error) {
+        setLoginError(err.message);
+      } else {
+        setLoginError("Login failed. Please try again.");
+      }
+    } finally {
+      setLoginPending(false);
+    }
+  };
 
   return (
     <section>
       <header className="page-header">
-        <h1 className="page-title">Employee Pulse</h1>
-        <p className="page-subtitle">
-          Stay ahead of burnout with real-time stress telemetry, adaptive
-          recommendations, and a clear view of your wellness streak.
-        </p>
+        <div>
+          <h1 className="page-title">Employee Wellbeing HQ</h1>
+          <p className="page-subtitle">
+            Stay ahead of burnout with real-time stress telemetry, adaptive recommendations, and daily focus habits.
+          </p>
+        </div>
       </header>
 
       <div className="page-grid">
-        <div className="panel" style={{ gap: "0.75rem" }}>
-          <div className="panel__header">
-            <div>
-              <h2 className="panel__title">Roster</h2>
-              <p className="panel__subtitle">Choose an employee persona to explore tailored insights.</p>
+        {!auth ? (
+          <div className="panel">
+            <div className="panel__header">
+              <div>
+                <h2 className="panel__title">Employee Login</h2>
+                <p className="panel__subtitle">Use your assigned account to unlock personalized insights.</p>
+              </div>
             </div>
+            <form className="form" onSubmit={handleLogin}>
+              <label className="form-field">
+                <span className="form-label">Username</span>
+                <input
+                  className="form-input"
+                  type="text"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  placeholder="e.g. alex"
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span className="form-label">Password</span>
+                <input
+                  className="form-input"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Enter password"
+                  required
+                />
+              </label>
+              {loginError && (
+                <div className="form-error" role="alert">
+                  {loginError}
+                </div>
+              )}
+              <button className="button" type="submit" disabled={loginPending}>
+                {loginPending ? "Signing in…" : "Sign in"}
+              </button>
+              <p className="caption">Demo accounts: alex/alex123, jordan/jordan123, priya/priya123.</p>
+            </form>
           </div>
-          <div className="list" style={{ gap: "0.75rem" }}>
-            {employees.map((employee) => {
-              const isActive = employee.employee_id === selectedEmployee;
-              return (
-                <button
-                  key={employee.employee_id}
-                  type="button"
-                  className={`roster-item${isActive ? " roster-item--active" : ""}`}
-                  onClick={() => setSelectedEmployee(employee.employee_id)}
-                >
-                  <div className="roster-item__body">
-                    <strong>{employee.profile.demographics.name}</strong>
-                    <p className="caption">{employee.profile.persona}</p>
-                  </div>
-                  <span className="chip">{employee.profile.demographics.age} yrs</span>
-                </button>
-              );
-            })}
-            {employees.length === 0 && !error && (
-              <div className="roster-item" style={{ cursor: "default" }}>
-                <p className="caption">Retrieving employee roster…</p>
-              </div>
-            )}
-            {error && (
-              <div className="roster-item" role="alert" style={{ cursor: "default" }}>
-                <p className="caption">{error}</p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <EmployeeView
-          stress={stress}
-          engagement={engagement}
-          loading={loading && !!selectedEmployee}
-          error={error}
-        />
+        ) : (
+          <EmployeeView stress={stress} engagement={engagement} loading={loading} error={error} />
+        )}
 
         <div className="panel">
           <div className="panel__header">
-            <h2 className="panel__title">Focus Planner</h2>
+            <div>
+              <h2 className="panel__title">Focus Planner</h2>
+              <p className="panel__subtitle">Build micro-habits that reinforce recovery and momentum.</p>
+            </div>
             <span className="chip chip--medium">Next 24 hours</span>
           </div>
-          <p className="panel__subtitle">
-            Suggested deep work windows avoid meeting congestion and align with
-            your circadian rhythm.
-          </p>
-          <div className="list">
+          <ul className="list" style={{ gap: "0.5rem" }}>
             {DEEP_WORK_WINDOWS.map((window) => (
-              <div key={window.slot} className="list-item">
+              <li key={window.slot} className="list__item list__item--compact">
                 <div>
                   <strong>{window.slot}</strong>
-                  <p className="list-item__caption">{window.label}</p>
+                  <p className="caption">{window.label}</p>
                 </div>
-                <span className="chip">Booked</span>
-              </div>
+                <button className="button button--ghost" type="button">
+                  Add to calendar
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </div>
+
+      {auth && error && (
+        <div className="banner banner--warning" role="status">
+          {error}
+        </div>
+      )}
     </section>
   );
 }

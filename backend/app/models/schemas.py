@@ -54,6 +54,22 @@ class EngagementResponse(BaseModel):
     wellness_streak_days: int
 
 
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str
+    employee_id: str
+    profile: EmployeeProfileSummary
+
+
+class LogoutResponse(BaseModel):
+    status: str
+
+
 class ManagerTeamStress(BaseModel):
     team_member_id: str
     anonymized_hash: str
