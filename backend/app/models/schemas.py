@@ -1,0 +1,56 @@
+from datetime import datetime
+from typing import List
+
+from pydantic import BaseModel
+
+
+class StressTrendPoint(BaseModel):
+    timestamp: datetime
+    score: float
+
+
+class StressScoreResponse(BaseModel):
+    employee_id: str
+    stress_score: float
+    priority: str
+    trend: List[StressTrendPoint]
+    screen_time_minutes: int
+
+
+class Recommendation(BaseModel):
+    category: str
+    action: str
+    rationale: str
+    suggested_impact: str
+
+
+class EngagementResponse(BaseModel):
+    employee_id: str
+    recommendations: List[Recommendation]
+    nudges: List[str]
+    wellness_streak_days: int
+
+
+class ManagerTeamStress(BaseModel):
+    team_member_id: str
+    anonymized_hash: str
+    stress_score: float
+    risk_level: str
+
+
+class ManagerDashboardResponse(BaseModel):
+    manager_id: str
+    team_heatmap: List[ManagerTeamStress]
+    burnout_alerts: List[str]
+
+
+class OrganizationDrilldown(BaseModel):
+    department: str
+    wellness_index: float
+    predicted_risk: float
+
+
+class OrganizationDashboardResponse(BaseModel):
+    overall_wellness_index: float
+    predictive_risk_summary: str
+    departments: List[OrganizationDrilldown]

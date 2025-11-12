@@ -1,0 +1,17 @@
+ingestion_sources:
+  wearables:
+    provider: "placeholder"
+    schedule: "*/15 * * * *"
+    destination: "adl://welness/raw/wearables"
+  productivity:
+    provider: "microsoft_graph"
+    schedule: "0 * * * *"
+    destination: "adl://welness/raw/productivity"
+  git_activity:
+    provider: "gitlab"
+    schedule: "0 */6 * * *"
+    destination: "adl://welness/raw/git"
+feature_groups:
+  stress_baseline:
+    table: "delta://wellness/features/stress_baseline"
+    freshness_sla_minutes: 30

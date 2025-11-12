@@ -1,0 +1,17 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "run-backend",
+			"type": "shell",
+			"command": "cd backend && uvicorn app.main:app --reload",
+			"isBackground": true
+		},
+		{
+			"label": "run-backend",
+			"type": "shell",
+			"command": "cd backend && uvicorn app.main:app --reload",
+			"isBackground": true
+		}
+	]
+}
