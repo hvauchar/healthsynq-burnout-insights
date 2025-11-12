@@ -48,7 +48,7 @@ def login(payload: LoginRequest) -> LoginResponse:
     auth_result = auth_service.authenticate(payload.username, payload.password)
     if not auth_result:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
-    token, employee_id = auth_result
+    token, employee_id, role = auth_result
     profile = stress_service.get_profile(employee_id)
     if profile is None:
         auth_service.revoke(token)
@@ -58,6 +58,7 @@ def login(payload: LoginRequest) -> LoginResponse:
         token_type="bearer",
         employee_id=employee_id,
         profile=profile,
+        role=role,
     )
 
 

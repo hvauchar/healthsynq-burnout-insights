@@ -6,6 +6,7 @@ type AuthState = {
   token: string;
   employeeId: string;
   profile: EmployeeProfileSummary;
+  role?: string;
 };
 
 type AuthContextValue = {
@@ -26,7 +27,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const parsed = JSON.parse(stored) as AuthState;
         if (parsed?.token && parsed?.employeeId) {
-          setAuth(parsed);
+          setAuth({ ...parsed, role: parsed.role ?? "employee" });
         }
       } catch (err) {
         console.error("Failed to parse stored auth state", err);
@@ -44,18 +45,59 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ username, password }),
     });
 
-    if (!response.ok) {
-      if (response.status === 401) {
-        throw new Error("Invalid username or password");
+    const contentType = response.headers.get("content-type") ?? "";
+    let payload: unknown = null;
+
+    if (contentType.includes("application/json")) {
+      try {
+        payload = await response.json();
+      } catch (err) {
+        console.warn("Failed to parse login JSON response", err);
       }
-      throw new Error("Login failed. Please try again.");
+    } else {
+      try {
+        payload = await response.text();
+      } catch (err) {
+        console.warn("Failed to read login response body", err);
+      }
     }
 
-    const data = await response.json();
+    if (!response.ok) {
+      const detail =
+        payload && typeof payload === "object" && "detail" in payload && payload.detail
+          ? String((payload as Record<string, unknown>).detail)
+          : null;
+
+      if (response.status === 401) {
+        throw new Error(detail ?? "Invalid username or password");
+      }
+
+      if (detail) {
+        throw new Error(detail);
+      }
+
+      if (typeof payload === "string" && payload.trim().length > 0) {
+        throw new Error(payload.trim());
+      }
+
+      throw new Error(`Login failed (status ${response.status}). Please try again.`);
+    }
+
+    if (!payload || typeof payload !== "object") {
+      throw new Error("Login successful but response payload was unexpected.");
+    }
+
+    const data = payload as {
+      access_token: string;
+      employee_id: string;
+      profile: EmployeeProfileSummary;
+      role?: string;
+    };
     const next: AuthState = {
       token: data.access_token,
       employeeId: data.employee_id,
       profile: data.profile,
+  role: data.role ?? "employee",
     };
     setAuth(next);
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));

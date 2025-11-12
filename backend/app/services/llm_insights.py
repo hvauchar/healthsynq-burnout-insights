@@ -1,13 +1,60 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 from statistics import mean
-from typing import List, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from fastapi import HTTPException, status
+from openai.types.chat import ChatCompletionMessageParam
+import yaml
 
 from app.models.schemas import AIInsightResponse, InsightAlert
+from app.services.llm_gateway import LLMGatewayError, WellbeingLLMGateway
 from app.services.stress_service import DATA_REPOSITORY
+PROMPT_STORE_PATH = Path(__file__).resolve().parents[1] / "core" / "prompt_store.yaml"
+
+_DEFAULT_WELLBEING_PROMPT = (
+    "You are a wellbeing analyst assessing burnout risk for an employee. Review the metrics and create:\n"
+    "1. An empathetic summary tying back to the numeric signals.\n"
+    "2. Up to three alerts with categories (generic or women) and concise supporting detail.\n"
+    "3. Three short recommendations that are specific and actionable.\n\n"
+    "Respond with a single JSON object shaped exactly as:\n"
+    "{\n"
+    '  "overall_wellbeing": "string",\n'
+    '  "alerts": [\n'
+    '    {"category": "generic|women", "headline": "string", "detail": "string"}\n'
+    "  ],\n"
+    '  "recommendations": ["string"]\n'
+    "}\n\n"
+    "Rules:\n"
+    "- Do not include text outside the JSON object.\n"
+    "- The summary should be 2-3 sentences and must cite the metrics when possible.\n"
+    "- Each alert headline must be under 12 words and the detail under 35 words.\n"
+    '- Use the category "women" only if the gender is female and the insight is gender-specific.\n'
+    "- Recommendations should be under 30 words each and reflect the data provided."
+)
+
+_PROMPT_DEFAULTS: Dict[str, str] = {"wellbeing_insight_prompt": _DEFAULT_WELLBEING_PROMPT}
+_PROMPT_CACHE: Optional[Dict[str, str]] = None
+
+
+def _load_prompt(key: str) -> str:
+    global _PROMPT_CACHE
+    if _PROMPT_CACHE is None:
+        try:
+            with PROMPT_STORE_PATH.open("r", encoding="utf-8") as handle:
+                raw_data = yaml.safe_load(handle) or {}
+        except FileNotFoundError:
+            raw_data = {}
+        except yaml.YAMLError as exc:  # pragma: no cover - malformed yaml
+            print(f"Failed to parse prompt store: {exc}")
+            raw_data = {}
+        if not isinstance(raw_data, dict):
+            raw_data = {}
+        _PROMPT_CACHE = {str(k): str(v) for k, v in raw_data.items() if isinstance(k, str) and isinstance(v, str)}
+    default = _PROMPT_DEFAULTS.get(key, "")
+    return (_PROMPT_CACHE or {}).get(key, default)
 
 
 def _clean_mean(values: List[Optional[float]]) -> Optional[float]:
@@ -20,6 +67,7 @@ def _clean_mean(values: List[Optional[float]]) -> Optional[float]:
 class LLMInsightService:
     def __init__(self) -> None:
         self._repo = DATA_REPOSITORY
+        self._llm_gateway = WellbeingLLMGateway()
 
     def generate_insights(self, employee_id: str) -> AIInsightResponse:
         profile = self._repo.get_profile(employee_id)
@@ -60,9 +108,10 @@ class LLMInsightService:
 
         stress_score = latest.stress_score
         persona = profile.persona
+        display_name = profile.demographics.name
         gender = profile.demographics.gender.lower()
 
-        overall_wellbeing = self._compose_overall_summary(
+        fallback_overall = self._compose_overall_summary(
             stress_score=stress_score,
             sleep_quality=sleep_quality,
             sleep_duration=sleep_duration,
@@ -71,7 +120,7 @@ class LLMInsightService:
             persona=persona,
         )
 
-        alerts = self._compile_alerts(
+        fallback_alerts = self._compile_alerts(
             stress_score=stress_score,
             sleep_quality=sleep_quality,
             sleep_duration=sleep_duration,
@@ -82,7 +131,7 @@ class LLMInsightService:
             gender=gender,
         )
 
-        recommendations = self._craft_recommendations(
+        fallback_recommendations = self._craft_recommendations(
             stress_score=stress_score,
             sleep_duration=sleep_duration,
             after_hours=after_hours_avg,
@@ -91,13 +140,134 @@ class LLMInsightService:
             gender=gender,
         )
 
+        overall_wellbeing = fallback_overall
+        alerts = fallback_alerts
+        recommendations = fallback_recommendations
+
+        try:
+            messages = self._build_llm_messages(
+                employee_id=employee_id,
+                persona=persona,
+                gender=gender,
+                stress_score=stress_score,
+                sleep_quality=sleep_quality,
+                sleep_duration=sleep_duration,
+                hrv=hrv_recent,
+                resting_hr=resting_recent,
+                after_hours=after_hours_avg,
+                weekend_work=weekend_work_total,
+                screen_time=screen_time_avg,
+                latest_timestamp=latest.timestamp,
+            )
+            llm_payload = self._llm_gateway.generate_wellbeing_insights(messages)
+            overall_candidate, alert_candidates, recommendation_candidates = self._parse_llm_payload(
+                llm_payload,
+                gender=gender,
+            )
+            if overall_candidate:
+                overall_wellbeing = overall_candidate
+            if alert_candidates:
+                alerts = alert_candidates
+            if recommendation_candidates:
+                recommendations = recommendation_candidates
+        except LLMGatewayError as err:  # pragma: no cover - depends on remote LLM
+            print(f"LLM insight generation failed, using heuristic fallback: {err}")
+
         return AIInsightResponse(
             employee_id=employee_id,
             generated_at=datetime.utcnow(),
             overall_wellbeing=overall_wellbeing,
             alerts=alerts,
             recommendations=recommendations,
+            persona=persona,
+            name=display_name,
         )
+
+    def _build_llm_messages(
+        self,
+        *,
+        employee_id: str,
+        persona: str,
+        gender: str,
+        stress_score: float,
+        sleep_quality: Optional[float],
+        sleep_duration: Optional[float],
+        hrv: Optional[float],
+        resting_hr: Optional[float],
+        after_hours: Optional[float],
+        weekend_work: float,
+        screen_time: Optional[float],
+        latest_timestamp: datetime,
+    ) -> List[ChatCompletionMessageParam]:
+        metric_lines = [
+            f"Employee id: {employee_id}",
+            f"Persona: {persona}",
+            f"Gender: {gender}",
+            f"Current stress score: {stress_score:.1f}",
+            f"Latest snapshot timestamp (UTC): {latest_timestamp.isoformat()}",
+        ]
+
+        if sleep_duration is not None:
+            metric_lines.append(f"Average sleep duration (7d): {sleep_duration:.2f} hours")
+        if sleep_quality is not None:
+            metric_lines.append(f"Average sleep quality score (7d): {sleep_quality:.1f} / 100")
+        if hrv is not None:
+            metric_lines.append(f"Average HRV (7d): {hrv:.1f} ms")
+        if resting_hr is not None:
+            metric_lines.append(f"Average resting heart rate (7d): {resting_hr:.1f} bpm")
+        if after_hours is not None:
+            metric_lines.append(f"Average after-hours work (7d): {after_hours:.0f} minutes per day")
+        if screen_time is not None:
+            metric_lines.append(f"Average screen time (7d): {screen_time:.1f} hours per day")
+        metric_lines.append(f"Weekend work minutes aggregated (7d): {weekend_work:.0f}")
+
+        instructions = _load_prompt("wellbeing_insight_prompt").strip()
+
+        payload = "\n".join(metric_lines)
+
+        return [
+            {"role": "system", "content": "You are an AI coach preventing employee burnout through precise analytics."},
+            {"role": "user", "content": f"{instructions}\n\nMetrics:\n{payload}"},
+        ]
+
+    @staticmethod
+    def _parse_llm_payload(
+        payload: Mapping[str, Any],
+        *,
+        gender: str,
+    ) -> tuple[str, List[InsightAlert], List[str]]:
+        overall_text = str(payload.get("overall_wellbeing", "")).strip()
+
+        alert_candidates: List[InsightAlert] = []
+        raw_alerts = payload.get("alerts", [])
+        if isinstance(raw_alerts, Iterable) and not isinstance(raw_alerts, (str, bytes)):
+            for raw in raw_alerts:
+                if not isinstance(raw, Mapping):
+                    continue
+                category = str(raw.get("category", "generic")).lower()
+                if category not in {"generic", "women"}:
+                    category = "generic"
+                if category == "women" and gender != "female":
+                    continue
+                headline = str(raw.get("headline", "")).strip()
+                detail = str(raw.get("detail", "")).strip()
+                if headline and detail:
+                    alert_candidates.append(InsightAlert(category=category, headline=headline, detail=detail))
+
+        recommendation_candidates: List[str] = []
+        raw_recs = payload.get("recommendations", [])
+        if isinstance(raw_recs, Iterable) and not isinstance(raw_recs, (str, bytes)):
+            for item in raw_recs:
+                if isinstance(item, str) and item.strip():
+                    recommendation_candidates.append(item.strip())
+
+        # Trim to expected lengths
+        if len(alert_candidates) > 3:
+            alert_candidates = alert_candidates[:3]
+        if len(recommendation_candidates) > 4:
+            recommendation_candidates = recommendation_candidates[:4]
+
+        return overall_text, alert_candidates, recommendation_candidates
 
     @staticmethod
     def _compose_overall_summary(

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List
+from typing import List, Optional
 
 from pydantic import BaseModel
 
@@ -70,6 +70,8 @@ class AIInsightResponse(BaseModel):
     overall_wellbeing: str
     alerts: List[InsightAlert]
     recommendations: List[str]
+    persona: Optional[str] = None
+    name: Optional[str] = None
 
 
 class Recommendation(BaseModel):
@@ -97,6 +99,7 @@ class LoginResponse(BaseModel):
     token_type: str
     employee_id: str
     profile: EmployeeProfileSummary
+    role: Optional[str] = "employee"
 
 
 class LogoutResponse(BaseModel):
