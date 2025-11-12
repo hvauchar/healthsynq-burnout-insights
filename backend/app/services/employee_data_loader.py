@@ -51,6 +51,11 @@ class BehavioralSample:
     teams_active_hours: Optional[float]
     teams_calls_hours: Optional[float]
     teams_chat_messages: Optional[float]
+    outlook_calendar_hours: Optional[float]
+    outlook_meetings_scheduled: Optional[float]
+    outlook_meeting_duration_avg_minutes: Optional[float]
+    active_work_hours: Optional[float]
+    keyboard_mouse_activity_minutes: Optional[float]
 
 
 @dataclass
@@ -60,6 +65,8 @@ class DailySnapshot:
     screen_time_minutes: int
     biometric: Optional[BiometricSample]
     behavioral: Optional[BehavioralSample]
+    collaboration_index: Optional[float]
+    overload_index: Optional[float]
 
 
 def _to_float(value: str | None) -> Optional[float]:
@@ -151,6 +158,11 @@ class EmployeeDataRepository:
                     teams_active_hours=_to_float(row.get("Teams_Active_Hours")),
                     teams_calls_hours=_to_float(row.get("Teams_Calls_Hours")),
                     teams_chat_messages=_to_float(row.get("Teams_Chat_Messages_Sent")),
+                    outlook_calendar_hours=_to_float(row.get("Outlook_Calendar_Booked_Hours")),
+                    outlook_meetings_scheduled=_to_float(row.get("Outlook_Meetings_Scheduled")),
+                    outlook_meeting_duration_avg_minutes=_to_float(row.get("Outlook_Meeting_Duration_Avg_Minutes")),
+                    active_work_hours=_to_float(row.get("Active_Work_Hours")),
+                    keyboard_mouse_activity_minutes=_to_float(row.get("Keyboard_Mouse_Activity_Minutes")),
                 )
                 results.setdefault(employee_id, {})[sample_date] = sample
         return results
@@ -170,12 +182,16 @@ class EmployeeDataRepository:
                 screen_time_minutes = 0
                 if behavioral and behavioral.screen_time_hours is not None:
                     screen_time_minutes = int(round(behavioral.screen_time_hours * 60))
+                collaboration_index = self._compute_collaboration_index(behavioral)
+                overload_index = self._compute_overload_index(behavioral)
                 snapshot = DailySnapshot(
                     timestamp=timestamp,
                     stress_score=stress_score,
                     screen_time_minutes=screen_time_minutes,
                     biometric=biometric,
                     behavioral=behavioral,
+                    collaboration_index=collaboration_index,
+                    overload_index=overload_index,
                 )
                 snapshots.append(snapshot)
             if snapshots:
@@ -203,6 +219,59 @@ class EmployeeDataRepository:
             if behavioral.teams_meetings_count is not None:
                 stress += max(0.0, (behavioral.teams_meetings_count - 6.0) * 2.0)
         return float(min(100.0, max(0.0, stress)))
+
+    @staticmethod
+    def _compute_collaboration_index(behavioral: Optional[BehavioralSample]) -> Optional[float]:
+        if behavioral is None:
+            return None
+
+        components: List[float] = []
+
+        def add(value: Optional[float], target: float) -> None:
+            if value is None or target <= 0:
+                return
+            normalized = max(0.0, min(value / target, 1.4))
+            components.append(normalized)
+
+        add(behavioral.teams_active_hours, 9.5)
+        add(behavioral.teams_calls_hours, 4.0)
+        add(behavioral.teams_meetings_count, 10.0)
+        add(behavioral.teams_chat_messages, 90.0)
+        add(behavioral.outlook_calendar_hours, 8.0)
+        add(behavioral.outlook_meetings_scheduled, 10.0)
+        add(behavioral.outlook_meeting_duration_avg_minutes, 45.0)
+
+        if not components:
+            return None
+
+        score = sum(components) / len(components) * 100.0
+        return float(round(min(100.0, max(0.0, score)), 2))
+
+    @staticmethod
+    def _compute_overload_index(behavioral: Optional[BehavioralSample]) -> Optional[float]:
+        if behavioral is None:
+            return None
+
+        components: List[float] = []
+
+        def add(value: Optional[float], target: float) -> None:
+            if value is None or target <= 0:
+                return
+            normalized = max(0.0, min(value / target, 1.4))
+            components.append(normalized)
+
+        add(behavioral.screen_time_hours, 9.0)
+        add(behavioral.active_work_hours, 9.5)
+        add(
+            behavioral.keyboard_mouse_activity_minutes,
+            600.0,
+        )
+
+        if not components:
+            return None
+
+        score = sum(components) / len(components) * 100.0
+        return float(round(min(100.0, max(0.0, score)), 2))
 
     def get_profile(self, employee_id: str) -> Optional[EmployeeProfileSummary]:
         return self._profiles.get(employee_id)
@@ -243,6 +312,44 @@ class EmployeeDataRepository:
             )
         return trend
 
+    def get_collaboration_index(self, employee_id: str, window: int = 7) -> Optional[float]:
+        values: List[float] = [
+            snapshot.collaboration_index
+            for snapshot in self.get_daily_snapshots(employee_id)
+            if snapshot.collaboration_index is not None
+        ]
+        if not values:
+            return None
+        recent = values[-window:]
+        return float(round(sum(recent) / len(recent), 2))
+
+    def get_overload_index(self, employee_id: str, window: int = 7) -> Optional[float]:
+        values: List[float] = [
+            snapshot.overload_index
+            for snapshot in self.get_daily_snapshots(employee_id)
+            if snapshot.overload_index is not None
+        ]
+        if not values:
+            return None
+        recent = values[-window:]
+        return float(round(sum(recent) / len(recent), 2))
+
+    def get_collaboration_trend(self, employee_id: str) -> List[tuple[datetime, float]]:
+        trend: List[tuple[datetime, float]] = []
+        for snapshot in self.get_daily_snapshots(employee_id):
+            if snapshot.collaboration_index is None:
+                continue
+            trend.append((snapshot.timestamp, snapshot.collaboration_index))
+        return trend
+
+    def get_overload_trend(self, employee_id: str) -> List[tuple[datetime, float]]:
+        trend: List[tuple[datetime, float]] = []
+        for snapshot in self.get_daily_snapshots(employee_id):
+            if snapshot.overload_index is None:
+                continue
+            trend.append((snapshot.timestamp, snapshot.overload_index))
+        return trend
+
     def as_behavioral_trend(self, employee_id: str) -> List[BehavioralTrendPoint]:
         trend: List[BehavioralTrendPoint] = []
         for snapshot in self.get_daily_snapshots(employee_id):
@@ -255,6 +362,14 @@ class EmployeeDataRepository:
                     weekend_work_minutes=behavioral.weekend_work_minutes if behavioral else None,
                     meetings_count=int(behavioral.teams_meetings_count) if behavioral and behavioral.teams_meetings_count is not None else None,
                     focus_time_hours=behavioral.focus_time_blocks_hours if behavioral else None,
+                    teams_active_hours=behavioral.teams_active_hours if behavioral else None,
+                    teams_calls_hours=behavioral.teams_calls_hours if behavioral else None,
+                    teams_chat_messages=behavioral.teams_chat_messages if behavioral else None,
+                    outlook_calendar_hours=behavioral.outlook_calendar_hours if behavioral else None,
+                    outlook_meetings_scheduled=behavioral.outlook_meetings_scheduled if behavioral else None,
+                    outlook_meeting_duration_avg_minutes=behavioral.outlook_meeting_duration_avg_minutes if behavioral else None,
+                    active_work_hours=behavioral.active_work_hours if behavioral else None,
+                    keyboard_mouse_activity_minutes=behavioral.keyboard_mouse_activity_minutes if behavioral else None,
                 )
             )
         return trend

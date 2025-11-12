@@ -24,6 +24,19 @@ class BehavioralTrendPoint(BaseModel):
     weekend_work_minutes: float | None = None
     meetings_count: int | None = None
     focus_time_hours: float | None = None
+    teams_active_hours: float | None = None
+    teams_calls_hours: float | None = None
+    teams_chat_messages: float | None = None
+    outlook_calendar_hours: float | None = None
+    outlook_meetings_scheduled: float | None = None
+    outlook_meeting_duration_avg_minutes: float | None = None
+    active_work_hours: float | None = None
+    keyboard_mouse_activity_minutes: float | None = None
+
+
+class MetricTrendPoint(BaseModel):
+    timestamp: datetime
+    value: float
 
 
 class EmployeeDemographics(BaseModel):
@@ -56,6 +69,10 @@ class StressScoreResponse(BaseModel):
     profile: EmployeeProfileSummary
     biometric_trend: List[BiometricTrendPoint] = []
     behavioral_trend: List[BehavioralTrendPoint] = []
+    collaboration_load_index: Optional[float] = None
+    digital_overload_index: Optional[float] = None
+    collaboration_trend: List[MetricTrendPoint] = []
+    digital_overload_trend: List[MetricTrendPoint] = []
 
 
 class InsightAlert(BaseModel):
@@ -113,10 +130,53 @@ class ManagerTeamStress(BaseModel):
     risk_level: str
 
 
+class ManagerAIInsights(BaseModel):
+    generated_at: datetime
+    summary: str
+    alerts: List[str]
+    recommendations: List[str]
+
+
+class ManagerAggregateSummary(BaseModel):
+    headcount: int
+    high_risk_count: int
+    average_stress_score: float
+    average_collaboration_index: float | None = None
+    average_digital_overload_index: float | None = None
+    average_after_hours_minutes: float | None = None
+    average_weekend_work_minutes: float | None = None
+    average_focus_time_hours: float | None = None
+    average_meetings_count: float | None = None
+
+
+class ManagerTrendSeries(BaseModel):
+    metric: str
+    label: str
+    unit: str
+    points: List[MetricTrendPoint]
+
+
+class ManagerTeamBreakdown(BaseModel):
+    employee_id: str
+    display_name: str
+    stress_score: float
+    stress_priority: str
+    collaboration_index: float | None = None
+    digital_overload_index: float | None = None
+    after_hours_minutes: float | None = None
+    weekend_work_minutes: float | None = None
+    focus_time_hours: float | None = None
+    meetings_count: float | None = None
+
+
 class ManagerDashboardResponse(BaseModel):
     manager_id: str
     team_heatmap: List[ManagerTeamStress]
     burnout_alerts: List[str]
+    aggregate_summary: ManagerAggregateSummary
+    trend_series: List[ManagerTrendSeries]
+    team_breakdown: List[ManagerTeamBreakdown]
+    ai_insights: ManagerAIInsights
 
 
 class OrganizationDrilldown(BaseModel):

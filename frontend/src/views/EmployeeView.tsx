@@ -20,6 +20,19 @@ export interface BehavioralTrendPoint {
   weekend_work_minutes: number | null;
   meetings_count: number | null;
   focus_time_hours: number | null;
+  teams_active_hours?: number | null;
+  teams_calls_hours?: number | null;
+  teams_chat_messages?: number | null;
+  outlook_calendar_hours?: number | null;
+  outlook_meetings_scheduled?: number | null;
+  outlook_meeting_duration_avg_minutes?: number | null;
+  active_work_hours?: number | null;
+  keyboard_mouse_activity_minutes?: number | null;
+}
+
+export interface MetricTrendPoint {
+  timestamp: string;
+  value: number;
 }
 
 export interface EmployeeDemographics {
@@ -47,6 +60,10 @@ export interface StressResponse {
   profile: EmployeeProfileSummary;
   biometric_trend: BiometricTrendPoint[];
   behavioral_trend: BehavioralTrendPoint[];
+  collaboration_load_index?: number | null;
+  digital_overload_index?: number | null;
+  collaboration_trend?: MetricTrendPoint[];
+  digital_overload_trend?: MetricTrendPoint[];
 }
 
 export interface RecommendationItem {
@@ -82,6 +99,45 @@ function diffFromPrevious(trend: StressTrendPoint[]): number | null {
   const last = trend[trend.length - 1].score;
   const prev = trend[trend.length - 2].score;
   return Math.round((last - prev) * 10) / 10;
+}
+
+function formatIndexValue(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  return Math.round(value).toString();
+}
+
+function describeCollaborationLoad(value: number | null | undefined): string {
+  if (value === null || value === undefined) {
+    return "No recent collaboration signal";
+  }
+  if (value >= 80) {
+    return "Critical coordination load — calendar triage needed";
+  }
+  if (value >= 65) {
+    return "Elevated collaboration load — rebalance meetings";
+  }
+  if (value >= 45) {
+    return "Moderate — watch overlapping sessions";
+  }
+  return "Healthy collaboration cadence";
+}
+
+function describeDigitalOverload(value: number | null | undefined): string {
+  if (value === null || value === undefined) {
+    return "No recent device signal";
+  }
+  if (value >= 80) {
+    return "Critical digital fatigue — enforce deep rest";
+  }
+  if (value >= 65) {
+    return "High screen pressure — schedule screen breaks";
+  }
+  if (value >= 45) {
+    return "Moderate strain — keep micro-pauses";
+  }
+  return "Healthy digital rhythm";
 }
 
 export function EmployeeView({ stress, engagement, loading, error }: EmployeeViewProps) {
@@ -124,7 +180,19 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
     );
   }
 
-  const { profile, stress_score, priority, trend, screen_time_minutes, biometric_trend, behavioral_trend } = stress;
+  const {
+    profile,
+    stress_score,
+    priority,
+    trend,
+    screen_time_minutes,
+    biometric_trend,
+    behavioral_trend,
+    collaboration_load_index,
+    digital_overload_index,
+    collaboration_trend: collaborationTrendRaw = [],
+    digital_overload_trend: digitalOverloadTrendRaw = [],
+  } = stress;
   const streak = engagement.wellness_streak_days;
   const delta = diffFromPrevious(trend);
   const latestChipClass =
@@ -146,6 +214,14 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
     timestamp: point.timestamp,
     value: point.after_hours_minutes,
   }));
+  const collaborationTrend = (collaborationTrendRaw ?? []).map((point) => ({
+    timestamp: point.timestamp,
+    value: point.value,
+  }));
+  const digitalOverloadTrend = (digitalOverloadTrendRaw ?? []).map((point) => ({
+    timestamp: point.timestamp,
+    value: point.value,
+  }));
 
   const latestFromSeries = (series: { value: number | null }[]): number | null => {
     for (let idx = series.length - 1; idx >= 0; idx -= 1) {
@@ -161,6 +237,8 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
   const latestHRV = latestFromSeries(hrvTrend);
   const latestScreenHours = latestFromSeries(screenTimeTrend);
   const latestAfterHours = latestFromSeries(afterHoursTrend);
+  const latestCollaborationIndex = latestFromSeries(collaborationTrend) ?? (collaboration_load_index ?? null);
+  const latestDigitalOverloadIndex = latestFromSeries(digitalOverloadTrend) ?? (digital_overload_index ?? null);
 
   return (
     <div className="panel">
@@ -191,6 +269,16 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
           <p className="metric-title">Wellness Streak</p>
           <p className="metric-value">{streak} days</p>
           <p className="metric-trend">Keep streaks above 7 days</p>
+        </div>
+        <div className="metric-card">
+          <p className="metric-title">Collaboration Load</p>
+          <p className="metric-value">{formatIndexValue(latestCollaborationIndex)}</p>
+          <p className="metric-trend">{describeCollaborationLoad(latestCollaborationIndex)}</p>
+        </div>
+        <div className="metric-card">
+          <p className="metric-title">Digital Overload</p>
+          <p className="metric-value">{formatIndexValue(latestDigitalOverloadIndex)}</p>
+          <p className="metric-trend">{describeDigitalOverload(latestDigitalOverloadIndex)}</p>
         </div>
       </div>
 
@@ -262,6 +350,32 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
           <p className="caption">
             {latestAfterHours !== null ? `Latest ${Math.round(latestAfterHours)} minutes outside core hours.` : "No recent after-hours work."}
           </p>
+        </div>
+        <div className="insights-card">
+          <div className="insights-card__header">
+            <p className="insights-card__title">Collaboration Load Index</p>
+            <span className="chip chip--ghost">0-100</span>
+          </div>
+          <Sparkline
+            data={collaborationTrend}
+            color="#38bdf8"
+            valueFormatter={(value) => `${value.toFixed(0)}`}
+            emptyLabel="No collaboration telemetry"
+          />
+          <p className="caption">{describeCollaborationLoad(latestCollaborationIndex)}</p>
+        </div>
+        <div className="insights-card">
+          <div className="insights-card__header">
+            <p className="insights-card__title">Digital Overload Index</p>
+            <span className="chip chip--ghost">0-100</span>
+          </div>
+          <Sparkline
+            data={digitalOverloadTrend}
+            color="#d946ef"
+            valueFormatter={(value) => `${value.toFixed(0)}`}
+            emptyLabel="No device telemetry"
+          />
+          <p className="caption">{describeDigitalOverload(latestDigitalOverloadIndex)}</p>
         </div>
       </div>
 

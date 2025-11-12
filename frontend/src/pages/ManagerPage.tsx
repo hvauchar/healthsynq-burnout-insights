@@ -1,46 +1,83 @@
-import { ManagerView } from "../views/ManagerView";
+import { useEffect, useState } from "react";
 
-const ALERTS = [
-  {
-    title: "Phoenix Squad",
-    message: "Late commits up 38% — rebalance code review rotation.",
-  },
-  {
-    title: "Horizon Feature Team",
-    message: "Meeting load above target for 4 engineers this week.",
-  },
-];
+import { useAuth } from "../context/AuthContext";
+import { ManagerDashboardResponse, ManagerView } from "../views/ManagerView";
+import { ManagerInsightsView } from "../views/ManagerInsightsView";
 
 export function ManagerPage() {
+  const { auth } = useAuth();
+  const [dashboard, setDashboard] = useState<ManagerDashboardResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!auth) {
+      setDashboard(null);
+      setError("Sign in with a manager account to view this dashboard.");
+      setLoading(false);
+      return;
+    }
+
+    if (auth.role !== "manager") {
+      setDashboard(null);
+      setError("Manager access required to view this dashboard.");
+      setLoading(false);
+      return;
+    }
+
+    const { employeeId, token } = auth;
+    const controller = new AbortController();
+
+    async function loadDashboard() {
+      try {
+        setLoading(true);
+        setError(null);
+        const response = await fetch(`/api/manager/${employeeId}/dashboard`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to load manager dashboard (status ${response.status}).`);
+        }
+
+        const payload: ManagerDashboardResponse = await response.json();
+        setDashboard(payload);
+      } catch (err) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        console.error(err);
+        const message = err instanceof Error ? err.message : "Unable to load manager dashboard.";
+        setDashboard(null);
+        setError(message);
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadDashboard();
+    return () => controller.abort();
+  }, [auth]);
+
+  const aiInsights = dashboard?.ai_insights ?? null;
+
   return (
     <section>
       <header className="page-header">
-        <h1 className="page-title">Manager Heatmap</h1>
+        <h1 className="page-title">Manager Dashboard</h1>
         <p className="page-subtitle">
-          Balance workloads with anonymized insights, surface burnout risks, and
-          coordinate interventions before stress becomes systemic.
+          Monitor stress, workload, and recovery trends across the team so you can intervene before burnout takes hold.
         </p>
       </header>
 
       <div className="page-grid">
-        <ManagerView />
-        <div className="panel">
-          <div className="panel__header">
-            <h2 className="panel__title">Escalations</h2>
-            <span className="chip chip--high">Action Needed</span>
-          </div>
-          <div className="card-stack">
-            {ALERTS.map((alert) => (
-              <div key={alert.title} className="list-item" style={{ alignItems: "flex-start" }}>
-                <div>
-                  <strong>{alert.title}</strong>
-                  <p className="list-item__caption">{alert.message}</p>
-                </div>
-                <span className="chip chip--medium">Review</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <ManagerView dashboard={dashboard} loading={loading} error={error} />
+        <ManagerInsightsView insights={aiInsights} loading={loading} error={error} />
       </div>
     </section>
   );

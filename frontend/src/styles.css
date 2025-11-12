@@ -770,6 +770,24 @@ a {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
+.panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 1.5rem;
+}
+
+.panel-section__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.panel-section__title {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
 .insights-grid {
   display: grid;
   gap: 1rem;
@@ -788,13 +806,16 @@ a {
 
 .insights-card__header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
+  gap: 0.85rem;
 }
 
 .insights-card__title {
   font-size: 0.95rem;
   font-weight: 600;
+  display: flex;
+  align-items: center;
 }
 
 .metric-card {
@@ -843,6 +864,15 @@ a {
   font-weight: 500;
   background: var(--chip-bg);
   color: var(--panel-text-secondary);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
 }
 
 .chip::before {
@@ -1066,8 +1096,8 @@ a {
 
 .heatmap {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
 .heatmap-tile {
