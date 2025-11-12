@@ -9,12 +9,34 @@ class StressTrendPoint(BaseModel):
     score: float
 
 
+class EmployeeDemographics(BaseModel):
+    name: str
+    age: int
+    gender: str
+    height_cm: int
+    height_imperial: str
+    weight_kg: int
+    weight_imperial: str
+
+
+class EmployeeProfileSummary(BaseModel):
+    persona: str
+    overview: str
+    demographics: EmployeeDemographics
+
+
+class EmployeeListEntry(BaseModel):
+    employee_id: str
+    profile: EmployeeProfileSummary
+
+
 class StressScoreResponse(BaseModel):
     employee_id: str
     stress_score: float
     priority: str
     trend: List[StressTrendPoint]
     screen_time_minutes: int
+    profile: EmployeeProfileSummary
 
 
 class Recommendation(BaseModel):
@@ -26,6 +48,7 @@ class Recommendation(BaseModel):
 
 class EngagementResponse(BaseModel):
     employee_id: str
+    profile: EmployeeProfileSummary
     recommendations: List[Recommendation]
     nudges: List[str]
     wellness_streak_days: int

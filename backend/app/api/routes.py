@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.models.schemas import (
+    EmployeeListEntry,
     EngagementResponse,
     ManagerDashboardResponse,
     OrganizationDashboardResponse,
@@ -33,3 +34,8 @@ def get_organization_dashboard() -> OrganizationDashboardResponse:
 @router.get("/employee/{employee_id}/recommendations", response_model=EngagementResponse)
 def get_employee_recommendations(employee_id: str) -> EngagementResponse:
     return recommendation_service.generate_employee_recommendations(employee_id)
+
+
+@router.get("/employees", response_model=list[EmployeeListEntry])
+def list_employees() -> list[EmployeeListEntry]:
+    return stress_service.list_employees()
