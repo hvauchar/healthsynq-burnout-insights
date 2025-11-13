@@ -106,6 +106,8 @@ export function EmployeePage() {
     ? "login-password-hint login-password-error"
     : "login-password-hint";
 
+  const pageGridClass = auth ? "page-grid" : "page-grid page-grid--auth";
+
   useEffect(() => {
     const nextErrors = validateCredentials(username, password);
     setFormErrors((prevErrors) => {
@@ -342,7 +344,7 @@ export function EmployeePage() {
         </div>
       </header>
 
-      <div className="page-grid">
+  <div className={pageGridClass}>
         {!auth ? (
           <div className="panel login-panel">
             <div className="panel__header login-panel__header">

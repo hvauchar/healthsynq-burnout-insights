@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { EmployeeProfileSummary } from "../views/EmployeeView";
 
@@ -20,6 +21,7 @@ const STORAGE_KEY = "calmpulse-auth";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [auth, setAuth] = useState<AuthState | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -119,6 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setAuth(null);
     window.localStorage.removeItem(STORAGE_KEY);
+    navigate("/employee", { replace: true });
   };
 
   const value = useMemo(() => ({ auth, login, logout }), [auth]);

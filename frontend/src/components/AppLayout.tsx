@@ -45,6 +45,11 @@ export function AppLayout() {
     await logout();
   };
 
+  const handleNavigateEmployee = () => {
+    setMenuOpen(false);
+    navigate("/employee");
+  };
+
   const handleNavigateManager = () => {
     setMenuOpen(false);
     navigate("/manager");
@@ -76,6 +81,21 @@ export function AppLayout() {
               </button>
               {menuOpen && (
                 <div className="nav-menu__dropdown" role="menu" ref={menuRef}>
+                  <button type="button" className="nav-menu__item" role="menuitem" onClick={handleNavigateEmployee}>
+                    <span className="nav-menu__icon" aria-hidden="true">
+                      <svg viewBox="0 0 20 20" focusable="false">
+                        <path
+                          d="M3 9.5 9.5 3l6.5 6.5M5.5 7v10h9V7"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
+                    <span className="nav-menu__label">Employee dashboard</span>
+                  </button>
                   {auth.role === "manager" && (
                     <button type="button" className="nav-menu__item" role="menuitem" onClick={handleNavigateManager}>
                       <span className="nav-menu__icon" aria-hidden="true">
