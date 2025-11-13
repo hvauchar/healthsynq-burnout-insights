@@ -1,4 +1,5 @@
 import { Sparkline } from "../components/Sparkline";
+import { MenstrualCycleCalendar, MenstrualCycleEvent } from "../components/MenstrualCycleCalendar";
 
 export interface StressTrendPoint {
   timestamp: string;
@@ -402,6 +403,27 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
       ]
     : [];
 
+  const menstrualCalendarEvents: MenstrualCycleEvent[] = isPriyaPatel
+    ? [
+        ...Array.from({ length: 7 }, (_, idx) => ({
+          date: `2025-11-${String(idx + 1).padStart(2, "0")}`,
+          phase: "Follicular" as const,
+        })),
+        ...Array.from({ length: 2 }, (_, idx) => ({
+          date: `2025-11-${String(idx + 8).padStart(2, "0")}`,
+          phase: "Ovulation" as const,
+        })),
+        ...Array.from({ length: 12 }, (_, idx) => ({
+          date: `2025-11-${String(idx + 10).padStart(2, "0")}`,
+          phase: "Luteal" as const,
+        })),
+        ...Array.from({ length: 5 }, (_, idx) => ({
+          date: `2025-11-${String(idx + 22).padStart(2, "0")}`,
+          phase: "Menstrual" as const,
+        })),
+      ]
+    : [];
+
   return (
     <div className="panel">
       <div className="panel__header">
@@ -444,9 +466,12 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
         </div>
       </div>
 
-      {isPriyaPatel && menstrualCycleData.length > 0 && (
+      {isPriyaPatel && (
         <div style={{ marginBottom: "2rem" }}>
-          <MenstrualCycleStressChart data={menstrualCycleData} />
+          {menstrualCycleData.length > 0 && <MenstrualCycleStressChart data={menstrualCycleData} />}
+          <div style={{ marginTop: "1.25rem" }}>
+            <MenstrualCycleCalendar events={menstrualCalendarEvents} month={10} year={2025} />
+          </div>
         </div>
       )}
 
