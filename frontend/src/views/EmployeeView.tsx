@@ -35,6 +35,12 @@ export interface MetricTrendPoint {
   value: number;
 }
 
+export interface MenstrualCycleStressPoint {
+  week: string;
+  phase: string;
+  stressIndex: number;
+}
+
 export interface EmployeeDemographics {
   name: string;
   age: number;
@@ -64,6 +70,7 @@ export interface StressResponse {
   digital_overload_index?: number | null;
   collaboration_trend?: MetricTrendPoint[];
   digital_overload_trend?: MetricTrendPoint[];
+  menstrual_cycle_stress?: MenstrualCycleStressPoint[];
 }
 
 export interface RecommendationItem {
@@ -138,6 +145,150 @@ function describeDigitalOverload(value: number | null | undefined): string {
     return "Moderate strain — keep micro-pauses";
   }
   return "Healthy digital rhythm";
+}
+
+function MenstrualCycleStressChart({ data }: { data: MenstrualCycleStressPoint[] }) {
+  if (!data || data.length === 0) return null;
+
+  const maxStress = Math.max(...data.map(d => d.stressIndex));
+  const chartHeight = 200;
+  const barWidth = 80;
+  const gap = 20;
+  const chartWidth = data.length * (barWidth + gap) + gap;
+
+  return (
+    <div style={{ 
+      padding: "1.5rem", 
+      background: "rgba(255, 255, 255, 0.03)", 
+      borderRadius: "8px",
+      border: "1px solid rgba(255, 255, 255, 0.1)"
+    }}>
+      <h3 style={{ 
+        fontSize: "1.1rem", 
+        fontWeight: 600, 
+        marginBottom: "0.5rem",
+        color: "#f8fafc"
+      }}>
+        Menstrual Cycle Stress Analysis
+      </h3>
+      <p style={{ 
+        fontSize: "0.875rem", 
+        color: "#94a3b8", 
+        marginBottom: "1.5rem" 
+      }}>
+        Stress index variation across menstrual cycle phases
+      </p>
+      
+      <div style={{ 
+        display: "flex", 
+        gap: `${gap}px`,
+        padding: "1rem 0",
+        paddingBottom: "1rem",
+        overflowX: "auto",
+        position: "relative"
+      }}>
+        {data.map((point, index) => {
+          const barHeight = Math.max((point.stressIndex / maxStress) * chartHeight, 30);
+          const barColor = point.stressIndex >= 75 ? "#ef4444" : 
+                          point.stressIndex >= 60 ? "#f97316" : 
+                          point.stressIndex >= 45 ? "#fbbf24" : "#10b981";
+          
+          return (
+            <div key={index} style={{ 
+              display: "flex", 
+              flexDirection: "column",
+              alignItems: "center",
+              minWidth: `${barWidth}px`,
+              position: "relative"
+            }}>
+              {/* Spacer to push bar to baseline */}
+              <div style={{ 
+                height: `${chartHeight - barHeight + 30}px`,
+                display: "flex",
+                alignItems: "flex-end",
+                justifyContent: "center"
+              }}>
+                <div style={{ 
+                  fontSize: "0.875rem", 
+                  fontWeight: 600, 
+                  color: "#f8fafc",
+                  paddingBottom: "0.5rem"
+                }}>
+                  {point.stressIndex}
+                </div>
+              </div>
+              
+              {/* Bar */}
+              <div style={{
+                width: `${barWidth}px`,
+                height: `${barHeight}px`,
+                backgroundColor: barColor,
+                borderRadius: "4px 4px 0 0",
+                transition: "all 0.3s ease",
+                position: "relative",
+                zIndex: 1
+              }}>
+                <div style={{
+                  position: "absolute",
+                  top: "-8px",
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  width: "100%",
+                  height: "100%",
+                  background: `linear-gradient(180deg, ${barColor}00 0%, ${barColor} 100%)`,
+                  filter: "blur(8px)",
+                  opacity: 0.5,
+                  pointerEvents: "none"
+                }}></div>
+              </div>
+              
+              {/* Labels */}
+              <div style={{
+                marginTop: "0.75rem",
+                textAlign: "center"
+              }}>
+                <div style={{ 
+                  fontSize: "0.875rem", 
+                  fontWeight: 600,
+                  color: "#e2e8f0",
+                  marginBottom: "0.5rem"
+                }}>
+                  {point.week}
+                </div>
+                <div style={{ 
+                  fontSize: "0.875rem", 
+                  color: "#fbbf24",
+                  fontWeight: 600,
+                  maxWidth: `${barWidth}px`,
+                  wordWrap: "break-word"
+                }}>
+                  {point.phase}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      
+      <div style={{ 
+        marginTop: "0.5rem", 
+        padding: "1rem",
+        background: "rgba(59, 130, 246, 0.1)",
+        borderLeft: "3px solid #3b82f6",
+        borderRadius: "4px"
+      }}>
+        <p style={{ 
+          fontSize: "0.875rem", 
+          color: "#bfdbfe",
+          lineHeight: "1.5"
+        }}>
+          <strong>Insight:</strong> Stress levels vary significantly across the menstrual cycle. 
+          The menstrual phase shows elevated stress ({data[3]?.stressIndex || 76}), 
+          which may benefit from adjusted workload and wellness support during this period.
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export function EmployeeView({ stress, engagement, loading, error }: EmployeeViewProps) {
@@ -240,6 +391,17 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
   const latestCollaborationIndex = latestFromSeries(collaborationTrend) ?? (collaboration_load_index ?? null);
   const latestDigitalOverloadIndex = latestFromSeries(digitalOverloadTrend) ?? (digital_overload_index ?? null);
 
+  // Mock menstrual cycle data for Priya Patel
+  const isPriyaPatel = profile.demographics.name.toLowerCase().includes("priya patel");
+  const menstrualCycleData: MenstrualCycleStressPoint[] = isPriyaPatel 
+    ? stress.menstrual_cycle_stress || [
+        { week: "Week 1", phase: "Follicular Phase", stressIndex: 58 },
+        { week: "Week 2", phase: "Ovulation", stressIndex: 52 },
+        { week: "Week 3", phase: "Luteal Phase", stressIndex: 68 },
+        { week: "Week 4", phase: "Menstrual Phase", stressIndex: 76 }
+      ]
+    : [];
+
   return (
     <div className="panel">
       <div className="panel__header">
@@ -281,6 +443,12 @@ export function EmployeeView({ stress, engagement, loading, error }: EmployeeVie
           <p className="metric-trend">{describeDigitalOverload(latestDigitalOverloadIndex)}</p>
         </div>
       </div>
+
+      {isPriyaPatel && menstrualCycleData.length > 0 && (
+        <div style={{ marginBottom: "2rem" }}>
+          <MenstrualCycleStressChart data={menstrualCycleData} />
+        </div>
+      )}
 
       <div className="insights-grid">
         <div className="insights-card">
