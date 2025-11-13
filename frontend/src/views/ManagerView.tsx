@@ -70,13 +70,6 @@ const COLOR_MAP: Record<string, string> = {
   after_hours: "#a855f7",
 };
 
-function riskChipClass(priority: string): string {
-  const normalized = priority.toLowerCase();
-  if (normalized === "high") return "chip chip--high";
-  if (normalized === "medium") return "chip chip--medium";
-  return "chip chip--low";
-}
-
 function formatIndex(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return "—";
@@ -99,29 +92,6 @@ function formatHours(value: number | null | undefined): string {
     return "—";
   }
   return `${value.toFixed(1)} h`;
-}
-
-function formatCount(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) {
-    return "—";
-  }
-  return value.toFixed(1);
-}
-
-function summarizeWorkload(member: ManagerTeamBreakdown): string {
-  const parts = [
-    { label: "After-hours", value: formatMinutes(member.after_hours_minutes) },
-    { label: "Weekend", value: formatMinutes(member.weekend_work_minutes) },
-    { label: "Focus", value: formatHours(member.focus_time_hours) },
-    { label: "Meetings", value: formatCount(member.meetings_count) },
-  ]
-    .filter((entry) => entry.value !== "—")
-    .map((entry) => `${entry.label} ${entry.value}`);
-
-  if (parts.length === 0) {
-    return "No recent workload telemetry.";
-  }
-  return parts.join(" · ");
 }
 
 export function ManagerView({ dashboard, loading, error }: ManagerViewProps) {
@@ -166,6 +136,7 @@ export function ManagerView({ dashboard, loading, error }: ManagerViewProps) {
 
   const { aggregate_summary: summary, trend_series: trends, team_heatmap, team_breakdown } = dashboard;
   const breakdownById = new Map(team_breakdown.map((member) => [member.employee_id, member]));
+  const highRiskHeatmap = team_heatmap.filter((entry) => entry.risk_level.toLowerCase() === "high");
 
   const summaryCards: Array<{ key: string; title: string; value: string; helper?: string }> = [
     {
@@ -280,63 +251,40 @@ export function ManagerView({ dashboard, loading, error }: ManagerViewProps) {
               Highest-stress teammates surface first with collaboration and overload context.
             </p>
           </div>
-          <div className="heatmap">
-            {team_heatmap.map((entry) => {
-              const member = breakdownById.get(entry.team_member_id);
-              return (
-                <div key={entry.anonymized_hash} className="heatmap-tile" data-risk={entry.risk_level}>
-                  <strong>{member?.display_name ?? entry.anonymized_hash}</strong>
-                  <p className="metric-value" style={{ fontSize: "1.75rem" }}>{entry.stress_score.toFixed(1)}</p>
-                  <p className="list-item__caption">
-                    {member ? `${member.stress_priority} priority` : "Stress score"}
-                  </p>
-                  {member && (
-                    <div className="chip-row">
-                      {member.collaboration_index !== null && member.collaboration_index !== undefined && (
-                        <span className="chip chip--ghost">Collab {formatIndex(member.collaboration_index)}</span>
-                      )}
-                      {member.digital_overload_index !== null && member.digital_overload_index !== undefined && (
-                        <span className="chip chip--ghost">Overload {formatIndex(member.digital_overload_index)}</span>
-                      )}
-                      {member.after_hours_minutes !== null && member.after_hours_minutes !== undefined && (
-                        <span className="chip chip--ghost">After-hours {formatMinutes(member.after_hours_minutes)}</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          {highRiskHeatmap.length === 0 ? (
+            <p className="caption">No teammates are currently flagged as high risk.</p>
+          ) : (
+            <div className="heatmap">
+              {highRiskHeatmap.map((entry) => {
+                const member = breakdownById.get(entry.team_member_id);
+                return (
+                  <div key={entry.anonymized_hash} className="heatmap-tile" data-risk={entry.risk_level}>
+                    <strong>{member?.display_name ?? entry.anonymized_hash}</strong>
+                    <p className="metric-value" style={{ fontSize: "1.75rem" }}>{entry.stress_score.toFixed(1)}</p>
+                    <p className="list-item__caption">
+                      {member ? `${member.stress_priority} priority` : "Stress score"}
+                    </p>
+                    {member && (
+                      <div className="chip-row">
+                        {member.collaboration_index !== null && member.collaboration_index !== undefined && (
+                          <span className="chip chip--ghost">Collab {formatIndex(member.collaboration_index)}</span>
+                        )}
+                        {member.digital_overload_index !== null && member.digital_overload_index !== undefined && (
+                          <span className="chip chip--ghost">Overload {formatIndex(member.digital_overload_index)}</span>
+                        )}
+                        {member.after_hours_minutes !== null && member.after_hours_minutes !== undefined && (
+                          <span className="chip chip--ghost">After-hours {formatMinutes(member.after_hours_minutes)}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
-      {team_breakdown.length > 0 && (
-        <div className="panel-section">
-          <div className="panel-section__heading">
-            <h3 className="panel-section__title">Work patterns by teammate</h3>
-            <p className="panel__subtitle">Rolling 7-day averages for workload and recovery signals.</p>
-          </div>
-          <div className="list">
-            {team_breakdown.map((member) => (
-              <div key={member.employee_id} className="list-item" style={{ alignItems: "flex-start" }}>
-                <div>
-                  <strong>{member.display_name}</strong>
-                  <p className="list-item__caption">{summarizeWorkload(member)}</p>
-                  <div className="chip-row">
-                    {member.collaboration_index !== null && member.collaboration_index !== undefined && (
-                      <span className="chip chip--ghost">Collab {formatIndex(member.collaboration_index)}</span>
-                    )}
-                    {member.digital_overload_index !== null && member.digital_overload_index !== undefined && (
-                      <span className="chip chip--ghost">Overload {formatIndex(member.digital_overload_index)}</span>
-                    )}
-                  </div>
-                </div>
-                <span className={riskChipClass(member.stress_priority)}>{member.stress_priority}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
