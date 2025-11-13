@@ -1,4 +1,4 @@
-# CalmPulse Architecture Overview
+# HealthSynQ Architecture Overview
 
 ## End-to-End Flow
 
@@ -11,10 +11,10 @@ Azure Data Factory ➜ Azure Data Lake ➜ Azure Databricks Feature Engineering 
         │                                                              ├── Batch aggregates for dashboards
         │                                                              └── Real-time features via Event Hubs
         ▼
-CalmPulse LLM Service (AKS / Container Apps) ──► Azure OpenAI (text-davinci / gpt-4o-mini)
+HealthSynQ LLM Service (AKS / Container Apps) ──► Azure OpenAI (text-davinci / gpt-4o-mini)
         │
         ▼
-CalmPulse API (FastAPI on AKS) ──► Azure PostgreSQL + Redis Cache
+HealthSynQ API (FastAPI on AKS) ──► Azure PostgreSQL + Redis Cache
         │
         ├── REST / WebSocket dashboards (React)
         ├── Teams Bot Nudges (Azure Bot Service + Logic Apps)

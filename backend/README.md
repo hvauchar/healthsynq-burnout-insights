@@ -1,4 +1,4 @@
-# CalmPulse Backend
+# HealthSynQ Backend
 
 FastAPI service that aggregates stress analytics, recommendations, and dashboard APIs.
 

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 
 from app.api.routes import router as api_router
 
-app = FastAPI(title="CalmPulse API", version="0.1.0")
+app = FastAPI(title="HealthSynQ API", version="0.1.0")
 
 app.include_router(api_router, prefix="/api")
 
@@ -10,7 +10,7 @@ app.include_router(api_router, prefix="/api")
 @app.get("/")
 def root() -> dict[str, str]:
     return {
-        "message": "CalmPulse API running. Try /health or /api/employee/<id>/stress"
+        "message": "HealthSynQ API running. Try /health or /api/employee/<id>/stress"
     }
 
 

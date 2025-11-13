@@ -1,4 +1,4 @@
-# CalmPulse Dashboard
+# HealthSynQ Dashboard
 
 React + Vite single-page application delivering role-based wellness insights.
 

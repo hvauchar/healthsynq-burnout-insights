@@ -34,7 +34,7 @@ export function LandingPage() {
         <div className="hero-card">
           <h2>State of Well-being</h2>
           <p className="page-subtitle">
-            CalmPulse unifies biometric, behavioral, and productivity telemetry to
+            HealthSynQ unifies biometric, behavioral, and productivity telemetry to
             surface actionable insights for GE HealthCare colleagues. Start with
             the view that matches your role.
           </p>

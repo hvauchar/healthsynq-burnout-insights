@@ -1,4 +1,4 @@
-# CalmPulse LLM Burnout Detection Platform
+# HealthSynQ LLM Burnout Detection Platform
 
 This repository contains the reference implementation for an employee wellness analytics platform that leverages large language model (LLM) intelligence to detect burnout risk early, surface actionable recommendations, and deliver role-based dashboards for employees, managers, and organizational leaders.
 

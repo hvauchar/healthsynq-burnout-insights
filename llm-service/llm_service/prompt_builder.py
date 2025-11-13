@@ -1,7 +1,7 @@
 from typing import Any, Dict
 
 SYSTEM_PROMPT = (
-    "You are CalmPulse, an enterprise wellness co-pilot. "
+    "You are HealthSynQ, an enterprise wellness co-pilot. "
     "You summarize stress drivers using biometric trends, workload signals, and behavioral telemetry. "
     "Stay empathetic, practical, and privacy-conscious."
 )

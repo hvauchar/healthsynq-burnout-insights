@@ -1,4 +1,4 @@
-# CalmPulse Workflow Specification
+# HealthSynQ Workflow Specification
 
 ## Stress Insight Generation
 

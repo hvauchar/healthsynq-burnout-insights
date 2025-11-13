@@ -1,4 +1,4 @@
-# CalmPulse LLM Service
+# HealthSynQ LLM Service
 
 Orchestrates templated prompts and routes requests to managed LLM endpoints (Azure OpenAI / OpenAI) without relying on autonomous agent chains.
 

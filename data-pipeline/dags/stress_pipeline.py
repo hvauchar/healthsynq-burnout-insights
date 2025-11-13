@@ -11,7 +11,7 @@ with DAG(
     schedule_interval="@hourly",
     start_date=datetime(2025, 1, 1),
     catchup=False,
-    tags=["calmpulse", "wellness"],
+    tags=["healthsynq", "wellness"],
 ) as dag:
     ingest_wearables_task = PythonOperator(
         task_id="ingest_wearables",

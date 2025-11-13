@@ -1,4 +1,4 @@
-# CalmPulse Data Pipeline
+# HealthSynQ Data Pipeline
 
 Data ingestion, transformation, and feature engineering workflows that power stress analytics.
 

@@ -1,4 +1,4 @@
-# CalmPulse Dashboard Blueprint
+# HealthSynQ Dashboard Blueprint
 
 ## Employee View
 
